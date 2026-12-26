@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101713">
+<title>Последний рассвет — выживание</title>
+<style>
+:root{--bg:#101713;--panel:#1a2520;--panel2:#223129;--text:#edf3e9;--muted:#a8b5a8;--green:#a6d58b;--red:#e58b78;--gold:#e7c77b;--line:#34443a}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(180deg,#101713,#17221c 55%,#101713);color:var(--text);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:760px;margin:auto;padding:16px 14px 40px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+h1{font-size:23px;letter-spacing:.4px;margin:0}.sub{color:var(--muted);font-size:12px}.pill{border:1px solid var(--line);border-radius:99px;padding:6px 10px;color:var(--green);font-size:12px}
+.panel{background:rgba(26,37,32,.96);border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0;box-shadow:0 8px 26px #0003}
+.scene{min-height:180px;background:linear-gradient(135deg,#25382d,#18231d 65%,#302d25);position:relative;overflow:hidden}
+.scene:after{content:"";position:absolute;inset:auto -10% -55% -10%;height:130px;background:#0a100d;border-radius:50%;filter:blur(8px)}
+.scene h2{margin:4px 0 8px;font-size:20px;position:relative;z-index:1}.scene p{position:relative;z-index:1;color:#d4dfd1;margin:0;max-width:95%}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.stat{background:var(--panel2);padding:9px;border-radius:11px;text-align:center}.stat b{display:block;font-size:18px}.stat small{color:var(--muted);font-size:11px}
+.bar{height:5px;background:#0d140f;border-radius:9px;margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--green)}
+h3{font-size:14px;color:var(--green);margin:0 0 9px;text-transform:uppercase;letter-spacing:.8px}
+.story{white-space:pre-line;font-size:15px}.choices{display:grid;gap:8px}.choice,button{border:1px solid #506454;background:#2a3a30;color:var(--text);padding:12px 13px;border-radius:12px;font:inherit;text-align:left;cursor:pointer}
+.choice:active,button:active{transform:scale(.99);background:#354a3b}.choice small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row button{flex:1;text-align:center}.muted{color:var(--muted)}.danger{color:var(--red)}.gold{color:var(--gold)}
+.log{max-height:150px;overflow:auto;font-size:13px;color:var(--muted)}.log div{padding:5px 0;border-bottom:1px solid #2a382f}
+.inventory{display:flex;flex-wrap:wrap;gap:7px}.item{background:#26362c;border:1px solid #3c5141;border-radius:9px;padding:6px 9px;font-size:12px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.tabs button{text-align:center;padding:9px 5px;font-size:13px}
+.hidden{display:none}.footer{font-size:11px;color:#819083;text-align:center;margin-top:18px}
+button:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:420px){main{padding:12px 10px 30px}.stats{grid-template-columns:repeat(2,1fr)}h1{font-size:20px}}
+</style>
+</head>
+<body>
+<main>
+ <div class="top"><div><h1>☣ ПОСЛЕДНИЙ РАССВЕТ</h1><div class="sub">Одиночное выживание · Германия, 2027</div></div><div class="pill" id="saveState">● автосохранение</div></div>
+ <section class="panel scene"><div class="sub" id="dateLine">ДЕНЬ 21 · 22:47</div><h2 id="sceneTitle">Тихий сигнал</h2><p id="sceneIntro">Дождь стучит по окну. В старом групповом чате появилось сообщение.</p></section>
+ <section class="panel">
+  <h3>Состояние</h3><div class="stats" id="stats"></div>
+ </section>
+ <section class="panel">
+  <h3 id="storyHeading">Событие</h3><div class="story" id="story"></div>
+ </section>
+ <section class="panel"><h3>Твой выбор</h3><div class="choices" id="choices"></div></section>
+ <section class="panel">
+  <div class="tabs">
+   <button onclick="showTab('bag')">🎒 Рюкзак</button><button onclick="showTab('people')">👥 Люди</button><button onclick="showTab('base')">🏚 База</button>
+  </div>
+  <div id="tabContent" style="margin-top:12px"></div>
+ </section>
+ <section class="panel"><h3>Журнал событий</h3><div class="log" id="log"></div></section>
+ <div class="row"><button onclick="saveGame()">Сохранить</button><button onclick="resetAsk()">Новая игра</button></div>
+ <div class="footer">Прогресс сохраняется автоматически в этом браузере на этом устройстве.</div>
+</main>
+<script>
+const initial=()=>({
+ day:21,time:"22:47",place:"Дом на окраине",health:100,energy:92,hunger:18,thirst:14,morale:70,
+ inventory:{"Вода":2,"Шоколадка":1,"Фонарик":1,"Рюкзак":1,"Ключи":1},
+ friends:[],relationship:0,base:0,flags:{messaged:false,called:false,packed:false,met:false},chapter:0,log:["22:47 — В групповом чате появилось сообщение от Димы.","22:48 — Алина написала лично."],scene:"start"
+});
+let s;
+try{s=JSON.parse(localStorage.getItem("lastDawnSave"))||initial()}catch(e){s=initial()}
+const $=id=>document.getElementById(id);
+function persist(){try{localStorage.setItem("lastDawnSave",JSON.stringify(s));$("saveState").textContent="● сохранено"}catch(e){$("saveState").textContent="● сохранение недоступно"}}
+function log(t){s.log.unshift(`${s.time} — ${t}`);s.log=s.log.slice(0,30)}
+function setTime(t){s.time=t}
+function add(item,n=1){s.inventory[item]=(s.inventory[item]||0)+n}
+function take(item,n=1){if((s.inventory[item]||0)<n)return false;s.inventory[item]-=n;if(!s.inventory[item])delete s.inventory[item];return true}
+function changeStat(k,v){s[k]=Math.max(0,Math.min(100,s[k]+v))}
+function render(){
+ $("dateLine").textContent=`ДЕНЬ ${s.day} · ${s.time} · ${s.place.toUpperCase()}`;
+ const stat=(name,val)=>`<div class="stat"><b>${val}</b><small>${name}</small><div class="bar"><i style="width:${val}%"></i></div></div>`;
+ $("stats").innerHTML=stat("Здоровье",s.health)+stat("Энергия",s.energy)+stat("Сытость",100-s.hunger)+stat("Вода",100-s.thirst);
+ $("log").innerHTML=s.log.map(x=>`<div>${esc(x)}</div>`).join("");
+ renderScene();persist();
+}
+function esc(x){return String(x).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function scene(title,intro,story,choices){$("sceneTitle").textContent=title;$("sceneIntro").textContent=intro;$("story").textContent=story;$("choices").innerHTML="";choices.forEach(c=>{let b=document.createElement("button");b.className="choice";b.innerHTML=esc(c.t)+(c.d?`<small>${esc(c.d)}</small>`:"");b.onclick=c.f;$("choices").appendChild(b)})}
+function renderScene(){
+ if(s.scene==="start")scene("Тихий сигнал","Дождь стучит по окну. В старом групповом чате появилось сообщение.", "Дима: «Витя, ты живой? Мы втроём в супермаркете возле старой заправки. Кажется, нашли безопасное место. Если живой — ответь».\\n\\nСледом сообщение от Алины: «Виктор… пожалуйста, скажи, что с тобой всё нормально».\\n\\nТелефон ловит одну полоску сети. За окном пустая улица.",[
+ {t:"Написать Диме и Алине",d:"Сообщить, что ты жив, и узнать обстановку.",f:()=>{s.flags.messaged=true;s.relationship+=1;log("Ты ответил друзьям. Алина прислала короткое «слава богу».");setTime("22:51");s.scene="replied";render()}},
+ {t:"Позвонить Алине",d:"Попробовать услышать её голос.",f:()=>{s.flags.called=true;s.relationship+=2;log("Звонок оборвался, но Алина успела сказать, что ждёт тебя.");setTime("22:53");s.scene="called";render()}},
+ {t:"Осмотреть дом и собрать вещи",d:"Подготовиться, прежде чем выходить.",f:()=>{s.flags.packed=true;add("Консервы",2);add("Бинт",1);changeStat("energy",-4);log("Ты собрал две банки консервов и бинт.");setTime("23:02");s.scene="packed";render()}},
+ {t:"Сразу отправиться к супермаркету",d:"Рискнуть и выйти в дождь.",f:()=>{s.scene="street";s.place="Улица";changeStat("energy",-12);log("Ты вышел на улицу, не подготовившись.");setTime("23:10");render()}}
+ ]);
+ else if(s.scene==="replied"||s.scene==="called")scene("Ответ получен","Друзья знают, что ты жив.", "Дима пишет: «Тогда слушай. Внутри супермаркета трое: я, Макс и Лера. Алина снаружи, в маленьком кафе через дорогу. Там стало опасно. Надо решить, куда двигаться».\\n\\nАлина присылает ещё одно сообщение: «Я очень хочу тебя увидеть. Только не геройствуй, ладно?»",[
+ {t:"Спросить Диму о безопасном пути",d:"Сначала получить больше информации.",f:()=>{log("Дима описал тихий переулок за аптекой.");setTime("23:00");s.scene="route";render()}},
+ {t:"Написать Алине что-нибудь ободряющее",d:"Поддержать её перед встречей.",f:()=>{s.relationship+=2;log("Алина ответила сердечным сообщением.");setTime("22:58");s.scene="comfort";render()}},
+ {t:"Собраться и выйти",d:"Взять самое нужное и отправиться к ним.",f:()=>{s.scene="street";s.place="Улица";changeStat("energy",-8);setTime("23:08");log("Ты вышел из дома.");render()}}
+ ]);
+ else if(s.scene==="packed")scene("Сборы закончены","Ты проверил рюкзак и выключил свет.", "В шкафу нашлись консервы и бинт. Снаружи во дворе что-то глухо стукнуло. Телефон снова вибрирует: Дима прислал геолокацию супермаркета.\\n\\nДо него около двадцати минут пешком.",[
+ {t:"Написать друзьям и выйти",d:"Сообщить, что уже в пути.",f:()=>{s.flags.messaged=true;s.scene="street";s.place="Улица";changeStat("energy",-8);setTime("23:12");log("Ты предупредил друзей и вышел.");render()}},
+ {t:"Проверить соседнюю квартиру",d:"Возможно, там остались полезные вещи.",f:()=>{s.scene="neighbor";s.place="Подъезд";changeStat("energy",-5);setTime("23:08");log("Ты осторожно вышел на лестничную площадку.");render()}}
+ ]);
+ else if(s.scene==="comfort")scene("Тёплые слова","На несколько секунд мир кажется прежним.", "Алина: «Я знала, что ты ответишь. Помнишь, как мы сидели допоздна и болтали ни о чём? Я очень хочу, чтобы после всего этого у нас ещё были такие вечера».\\n\\nДима присылает адрес и просит не задерживаться.",[
+ {t:"Ответить: «Ещё посидим. Обещаю»",d:"Отношения становятся ближе.",f:()=>{s.relationship+=2;log("Ты пообещал Алине, что впереди будут спокойные вечера.");s.scene="route";setTime("23:01");render()}},
+ {t:"Сказать, что скоро будешь",d:"Перейти к делу.",f:()=>{s.scene="route";setTime("23:01");log("Ты сообщил, что скоро будешь.");render()}}
+ ]);
+ else if(s.scene==="route")scene("Путь к своим","Дима прислал схему улиц.", "Переулок за аптекой тёмный, но там меньше открытого пространства. Главная дорога короче, однако возле остановки слышны странные звуки.\\n\\nТы можешь выбрать путь. Решение повлияет на усталость и то, что встретится по дороге.",[
+ {t:"Пойти через переулок",d:"Дольше, но спокойнее.",f:()=>{s.place="Переулок";changeStat("energy",-10);setTime("23:18");s.scene="alley";log("Ты свернул в переулок за аптекой.");render()}},
+ {t:"Идти по главной дороге",d:"Быстрее, но тревожнее.",f:()=>{s.place="Главная улица";changeStat("energy",-7);setTime("23:12");s.scene="street";log("Ты вышел на главную улицу.");render()}}
+ ]);
+ else if(s.scene==="street")scene("Пустая улица","Дождь усиливается. Вдалеке мигает вывеска аптеки.", "На перекрёстке видны силуэты заражённых. Они пока далеко и не заметили тебя. За припаркованной машиной лежит чей-то рюкзак. Можно обойти перекрёсток или осмотреть находку, не задерживаясь.",[
+ {t:"Обойти по дворам",d:"Не привлекать внимания.",f:()=>{s.place="Дворы";changeStat("energy",-8);setTime("23:25");s.scene="alley";log("Ты прошёл дворами, избегая перекрёстка.");render()}},
+ {t:"Осторожно проверить рюкзак",d:"Возможная добыча, но это задержит тебя.",f:()=>{add("Бутылка воды",1);add("Батончик",1);changeStat("energy",-4);setTime("23:22");s.scene="alley";log("В рюкзаке нашлись вода и батончик.");render()}}
+ ]);
+ else if(s.scene==="neighbor")scene("Соседняя квартира","Дверь приоткрыта.", "Внутри тихо. На кухне лежат две бутылки воды и пачка сухарей. В комнате слышно, как ветер шевелит незакрытое окно. Ты быстро собираешь припасы и возвращаешься к лестнице.",[
+ {t:"Забрать припасы и идти к друзьям",d:"+2 вода, +1 сухари.",f:()=>{add("Вода",2);add("Сухари",1);s.scene="street";s.place="Улица";setTime("23:20");log("Ты нашёл воду и сухари в соседней квартире.");render()}}
+ ]);
+ else if(s.scene==="alley")scene("Встреча","Из-за угла доносится знакомый голос.", "«Витя?!» — шепчет Дима. Из дверей небольшого складского помещения выходят Дима, Макс и Лера. Дима крепко жмёт тебе руку.\\n\\nМакс: «Ну наконец-то. Мы уже думали, ты не выберешься».\\nЛера: «Алина ждёт в кафе. Но сначала надо решить, где переждать ночь».",[
+ {t:"Обняться с Димой и расспросить о базе",d:"Узнать, что произошло с группой.",f:()=>{s.friends=["Дима","Макс","Лера"];s.flags.met=true;s.scene="reunion";s.place="Склад";s.morale=Math.min(100,s.morale+8);log("Ты воссоединился с Димой, Максом и Лерой.");setTime("23:31");render()}},
+ {t:"Сразу спросить, где Алина",d:"Ты хочешь убедиться, что она в безопасности.",f:()=>{s.friends=["Дима","Макс","Лера"];s.flags.met=true;s.relationship+=1;s.scene="reunion";s.place="Склад";log("Ты первым делом спросил об Алине.");setTime("23:31");render()}}
+ ]);
+ else if(s.scene==="reunion")scene("Снова вместе","Впервые за долгое время ты не один.", "Дима рассказывает: у группы есть временное убежище — старый загородный пансионат. Там есть колодец, кухня и крепкий забор. Но запасы заканчиваются.\\n\\nАлина находится в кафе неподалёку. Дима предлагает утром отправиться к пансионату, а сейчас — решить вопрос с ней.",[
+ {t:"Пойти за Алиной вместе с Димой",d:"Не оставлять её одну.",f:()=>{s.scene="cafe";s.place="Кафе";changeStat("energy",-5);setTime("23:45");log("Ты и Дима отправились к кафе.");render()}},
+ {t:"Сначала отдохнуть на складе",d:"Восстановить силы перед дорогой.",f:()=>{changeStat("energy",18);changeStat("hunger",8);s.scene="cafe";s.place="Кафе";setTime("00:20");log("Вы немного передохнули, затем пошли за Алиной.");render()}}
+ ]);
+ else if(s.scene==="cafe")scene("Алина","Свет фонарика скользит по окнам кафе.", "Алина сидит за стойкой, укрывшись курткой. Увидев тебя, она сначала замирает, а потом подходит ближе.\\n\\n«Ты правда пришёл…» — тихо говорит она. На улице всё ещё слышны далёкие звуки. Сейчас вы вместе, но до безопасного места ещё нужно добраться.",[
+ {t:"Обнять Алину и успокоить её",d:"Момент доверия.",f:()=>{s.relationship+=3;s.friends.push("Алина");s.scene="chapter2";s.place="Кафе";s.day=22;setTime("00:05");log("Алина присоединилась к группе. Между вами стало больше доверия.");render()}},
+ {t:"Спросить, всё ли у неё в порядке",d:"Сначала убедиться, что она не ранена.",f:()=>{s.friends.push("Алина");s.scene="chapter2";s.day=22;setTime("00:05");log("Алина присоединилась к группе.");render()}}
+ ]);
+ else if(s.scene==="chapter2")scene("Глава 2. Дорога домой","День 22 · после полуночи","Вы собрались у входа в кафе. Дима достаёт потрёпанную карту. Пансионат находится за городом. Там можно обустроить постоянную базу.\\n\\nАлина идёт рядом с тобой. «Когда доберёмся, расскажешь, как ты выживал всё это время?» — спрашивает она.\\n\\nТеперь начинается ваша общая история. Впереди — новые места, припасы, люди и решения.",[
+ {t:"Отправиться к пансионату",d:"Начать путь к собственной базе.",f:()=>{s.place="Дорога к пансионату";s.scene="baseArrival";changeStat("energy",-12);log("Группа направилась к пансионату.");render()}},
+ {t:"Задержаться и поговорить с Алиной",d:"Узнать, что она пережила.",f:()=>{s.relationship+=2;log("Вы с Алиной поговорили по дороге.");s.scene="baseArrival";s.place="Дорога к пансионату";changeStat("energy",-12);render()}}
+ ]);
+ else if(s.scene==="baseArrival")scene("Новое убежище","Пансионат за городом","После долгой дороги вы доходите до старого пансионата. Забор цел, окна первого этажа можно закрыть досками. Внутри есть несколько комнат, кухня и небольшой двор.\\n\\nДима предлагает сделать здесь базу. Это будет ваш дом — если сумеете его удержать.",[
+ {t:"Осмотреть территорию",d:"Проверить комнаты и двор.",f:()=>{s.base=1;s.place="Пансионат";s.scene="base";log("Вы выбрали пансионат своим убежищем.");render()}},
+ {t:"Сначала устроить общий отдых",d:"Поговорить у фонаря и распределить обязанности.",f:()=>{s.base=1;s.morale=Math.min(100,s.morale+10);s.place="Пансионат";s.scene="base";log("Группа устроила первый спокойный вечер в убежище.");render()}}
+ ]);
+ else if(s.scene==="base")scene("Глава 3. Наш дом","Пансионат · временная база","У вас есть крыша над головой и команда. Но еды хватит ненадолго. Завтра нужно будет исследовать окрестности.\\n\\nМожно заняться обустройством, распределить роли или провести время с Алиной. История продолжается — каждое решение будет менять отношения и состояние группы.",[
+ {t:"Проверить запасы вместе с Димой",d:"Подготовить план следующего вылазки.",f:()=>{log("Вы с Димой составили список необходимых припасов.");s.scene="base";changeStat("energy",5);render()}},
+ {t:"Провести вечер с Алиной",d:"Спокойный разговор без спешки.",f:()=>{s.relationship+=2;log("Вы с Алиной провели тихий вечер.");render();}},
+ {t:"Осмотреть окрестности утром",d:"Перейти к следующему дню.",f:()=>{s.day++;s.time="08:00";changeStat("energy",35);changeStat("hunger",12);changeStat("thirst",10);s.place="Пансионат";log("Наступило утро. Пора искать припасы.");render();}}
+ ]);
+}
+function showTab(tab){
+ const el=$("tabContent");
+ if(tab==="bag")el.innerHTML="<h3>Содержимое рюкзака</h3><div class='inventory'>"+Object.entries(s.inventory).filter(x=>x[1]>0).map(([k,v])=>`<span class='item'>${esc(k)} × ${v}</span>`).join("")+"</div>";
+ if(tab==="people")el.innerHTML="<h3>Твоя группа</h3><p>"+(s.friends.length? s.friends.map(esc).join(" · "):"Пока ты один.")+"</p><p class='muted'>Доверие Алины: "+Math.min(100,s.relationship*10)+"/100</p>";
+ if(tab==="base")el.innerHTML="<h3>Убежище</h3><p>"+(s.base?"Пансионат — временная база. Есть крыша, кухня и двор.":"Постоянной базы пока нет.")+"</p><p class='muted'>Настроение группы: "+s.morale+"/100</p>";
+}
+function saveGame(){persist();alert("Игра сохранена на этом устройстве.");}
+function resetAsk(){if(confirm("Начать новую игру? Текущий прогресс будет удалён.")){s=initial();render();showTab("bag")}}
+render();showTab("bag");
+</script>
+</body></html>
